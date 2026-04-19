@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DYMO SO Label Kiosk</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: rgba(17,24,39,0.95);
+      --line: rgba(255,255,255,0.08);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --good: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --info: #38bdf8;
+      --shadow: 0 18px 40px rgba(0,0,0,0.28);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(180deg, #08111f 0%, #0f172a 100%);
+      color: var(--text);
+    }
+    body {
+      padding: 14px;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 14px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+      min-height: 0;
+    }
+    .topbar {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr 1fr 0.85fr;
+      align-items: center;
+      gap: 16px;
+      min-height: 92px;
+      padding: 16px 22px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1.75rem, 2.4vw, 2.2rem);
+      line-height: 1.05;
+    }
+    .brand small {
+      color: var(--muted);
+      font-size: .95rem;
+      display: block;
+      margin-top: 6px;
+    }
+    .status .k {
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      font-size: .85rem;
+      margin-bottom: 4px;
+    }
+    .status .v {
+      font-size: 1.05rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .layout {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1.52fr 0.95fr;
+      gap: 14px;
+      overflow: hidden;
+    }
+    .left, .right {
+      padding: 16px;
+      min-height: 0;
+    }
+    .left {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto auto;
+      gap: 14px;
+    }
+    .right {
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr);
+      gap: 14px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    h2 { margin: 0; font-size: 1.35rem; }
+    h3 { margin: 0 0 10px 0; font-size: 1.1rem; }
+    .muted { color: var(--muted); }
+    .small { color: var(--muted); font-size: .92rem; }
+    .action-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button, select, input[type="number"], input[type="text"] {
+      font: inherit;
+      color: var(--text);
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.06);
+      border-radius: 16px;
+      padding: 11px 15px;
+      min-height: 52px;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 700;
+      transition: transform .05s ease, background .15s ease;
+    }
+    button:hover { background: rgba(255,255,255,0.11); }
+    button:active { transform: translateY(1px); }
+    .primary { background: rgba(34,197,94,0.18); border-color: rgba(34,197,94,.35); }
+    .danger { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,.35); }
+    .section {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 14px;
+      min-height: 0;
+    }
+    .stage {
+      position: relative;
+      min-height: 0;
+      border: 2px dashed rgba(255,255,255,0.12);
+      border-radius: 24px;
+      background: linear-gradient(180deg, rgba(34,197,94,0.08), rgba(56,189,248,0.04));
+      padding: 22px 20px 18px;
+      display: grid;
+      grid-template-rows: auto auto auto minmax(0, 1fr);
+      justify-items: center;
+      align-items: start;
+      gap: 10px;
+      text-align: center;
+      overflow: hidden;
+    }
+    .mode-badge {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: .92rem;
+      font-weight: 700;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid var(--line);
+    }
+    .ready {
+      font-size: clamp(2.8rem, 5vw, 4.25rem);
+      line-height: 1;
+      font-weight: 800;
+      letter-spacing: .02em;
+      margin-top: 6px;
+    }
+    .scan-subtitle {
+      font-size: clamp(1rem, 1.5vw, 1.18rem);
+      color: var(--muted);
+    }
+    .big-message {
+      font-size: clamp(1rem, 2vw, 1.55rem);
+      font-weight: 700;
+      min-height: 1.5em;
+    }
+    .ok { color: var(--good); }
+    .warn { color: var(--warn); }
+    .bad { color: var(--bad); }
+    .info { color: var(--info); }
+    .preview-wrap {
+      min-height: 0;
+      width: 100%;
+      display: grid;
+      place-items: center;
+      align-self: stretch;
+      overflow: hidden;
+    }
+    .scan-preview {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      width: min(520px, 92%);
+      max-width: 100%;
+      padding: 14px 18px;
+    }
+    .scan-preview .label-title { color: var(--muted); font-size: .95rem; }
+    .scan-preview .so {
+      margin-top: 6px;
+      font-size: clamp(1.9rem, 3vw, 2.7rem);
+      font-weight: 800;
+      line-height: 1.08;
+      word-break: break-word;
+    }
+    .scan-preview .boxline {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: clamp(1.45rem, 2.5vw, 2.15rem);
+      font-weight: 400;
+      letter-spacing: .02em;
+    }
+    .scan-preview .so strong {
+      font-weight: 800;
+    }
+    .scan-preview .boxline.hidden {
+      display: none;
+    }
+    .queue-mini {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+      text-align: center;
+    }
+    .queue-mini.hidden {
+      display: none;
+    }
+    .queue-title {
+      color: var(--muted);
+      font-size: .88rem;
+      margin-bottom: 4px;
+    }
+    .queue-items {
+      font-size: .98rem;
+      line-height: 1.35;
+      font-weight: 700;
+      word-break: break-word;
+    }
+    .manual-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+    .type-grid, .box-grid {
+      display: grid;
+      gap: 10px;
+    }
+    .type-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .box-grid {
+      grid-template-columns: repeat(5, 1fr);
+    }
+    .type-btn.active, .box-btn.active {
+      outline: 2px solid rgba(56,189,248,0.8);
+      background: rgba(56,189,248,0.18);
+    }
+    .custom-box-wrap {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .printer-select { width: 100%; }
+    .status-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      align-items: center;
+    }
+    .pill {
+      min-height: 58px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.04);
+      padding: 10px 14px;
+      display: grid;
+      align-content: center;
+      gap: 3px;
+      overflow: hidden;
+    }
+    .pill strong {
+      font-size: .98rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hidden-input {
+      position: absolute;
+      left: -9999px;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+    @media (max-width: 1200px) {
+      body { overflow-y: auto; }
+      html, body { overflow-y: auto; height: auto; }
+      .layout, .topbar { grid-template-columns: 1fr; }
+      .left, .right { min-height: auto; }
+      .right { grid-template-rows: auto auto; }
+    }
+    @media (max-height: 920px) {
+      body { padding: 12px; gap: 12px; }
+      .topbar { min-height: 82px; padding: 14px 18px; }
+      .left, .right { padding: 14px; }
+      .stage { padding: 16px 16px 14px; gap: 8px; }
+      .ready { font-size: clamp(2.4rem, 4.2vw, 3.3rem); margin-top: 2px; }
+      .scan-preview { padding: 12px 16px; }
+      button, select, input[type="number"], input[type="text"] { min-height: 48px; padding: 10px 14px; }
+      .pill { min-height: 52px; }
+    }
+    @media (max-height: 820px) {
+      .topbar { min-height: 74px; }
+      .brand small { margin-top: 4px; font-size: .92rem; }
+      .brand .credit { font-size: .7rem; }
+      .left, .right { padding: 12px; }
+      .left { gap: 12px; }
+      .right { gap: 12px; }
+      .stage { padding: 14px 14px 12px; }
+      .scan-preview .so { font-size: 1.8rem; }
+      .scan-preview .boxline { font-size: 1.1rem; }
+      .status-strip { gap: 10px; }
+      .pill { padding: 8px 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card topbar">
+    <div class="brand">
+      <h1>DYMO SO Label Kiosk</h1>
+      <small>Scan • Print • Ready</small>
+      <small class="credit">Designed and developed by Uditha Samarakoon</small>
+    </div>
+    <div class="status">
+      <div class="k">Service</div>
+      <div class="v" id="serviceStatus">Checking…</div>
+    </div>
+    <div class="status">
+      <div class="k">Printer</div>
+      <div class="v" id="printerStatus">Not selected</div>
+    </div>
+    <div class="status">
+      <div class="k">Time</div>
+      <div class="v" id="clock">--:--:--</div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="card left">
+      <div class="row">
+        <div>
+          <h2>Ready to Scan</h2>
+          <div class="muted">Scan the SO to print.</div>
+        </div>
+        <div class="action-row">
+          <button class="primary" id="focusBtn">Refocus Scan</button>
+          <button id="reprintBtn">Reprint Last Job</button>
+          <button class="danger" id="clearHistoryBtn">Clear Status</button>
+        </div>
+      </div>
+
+      <div class="stage" id="stage">
+        <div class="mode-badge" id="modeBadge">LIVE DYMO</div>
+        <div class="ready">READY</div>
+        <div class="scan-subtitle">Scan SO</div>
+        <div class="big-message info" id="bigMessage">Waiting for scan…</div>
+        <div class="preview-wrap">
+          <div class="scan-preview" id="previewCard">
+            <div class="label-title">Label preview</div>
+            <div class="so" id="previewSo"><strong>SO#</strong> - <span id="previewSoValue">—</span></div>
+            <div class="boxline" id="previewBoxLine">BOX 1 OF 1</div>
+          </div>
+        </div>
+        <input id="scanInput" class="hidden-input" type="text" autocomplete="off" spellcheck="false" />
+      </div>
+
+      <div class="section">
+        <div class="row">
+          <div>
+            <h3 style="margin-bottom:4px;">Manual entry</h3>
+            
+          </div>
+        </div>
+        <div class="manual-row" style="margin-top:12px;">
+          <input id="manualSoInput" type="text" placeholder="Enter SO number" />
+          <button class="primary" id="manualPrintBtn">Print Manual SO</button>
+        </div>
+      </div>
+
+      <div class="status-strip">
+        <div class="pill">
+          <div class="small">Last status</div>
+          <strong id="lastStatusText">Kiosk started. Scanner input is ready.</strong>
+        </div>
+        <div class="pill">
+          <div class="small">Last job</div>
+          <strong id="lastJobText">No jobs yet</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="card right">
+
+      <div class="section">
+        <h3>Type</h3>
+        <div class="type-grid">
+          <button class="type-btn active" data-type="BOX">Box</button>
+          <button class="type-btn" data-type="PALLET">Pallet</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>Qty</h3>
+        <div class="box-grid">
+          <button class="box-btn active" data-box="1">1</button>
+          <button class="box-btn" data-box="2">2</button>
+          <button class="box-btn" data-box="3">3</button>
+          <button class="box-btn" data-box="4">4</button>
+          <button class="box-btn" data-box="5">5</button>
+        </div>
+        <div class="custom-box-wrap">
+          <input id="customBoxInput" type="number" min="1" max="99" placeholder="Custom qty (press Enter)" />
+        </div>
+        
+      </div>
+
+      <div class="section">
+        <h3>DYMO Printer</h3>
+        <select id="printerSelect" class="printer-select"></select>
+        <div class="action-row" style="margin-top:10px;">
+          <button id="refreshPrintersBtn">Refresh Printers</button>
+          <button id="testPrinterBtn">Test Printer Connection</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      mode: 'live',
+      selectedPrinter: '',
+      serviceReady: false,
+      packageType: 'BOX',
+      boxCount: 1,
+      duplicateWindowMs: 20000,
+      recentScans: new Map(),
+      history: [],
+      logs: [],
+      lastJob: null,
+      scanTimer: null,
+      dymoLoaded: false
+    };
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    const SAMPLE_DYMO_XML = `<?xml version="1.0" encoding="utf-8"?>
+<DieCutLabel Version="8.0" Units="twips">
+  <PaperOrientation>Landscape</PaperOrientation>
+  <Id>Address</Id>
+  <PaperName>30252 Address</PaperName>
+  <DrawCommands>
+    <RoundRectangle X="0" Y="0" Width="1581" Height="5040" Rx="270" Ry="270" />
+  </DrawCommands>
+  <ObjectInfo>
+    <TextObject>
+      <Name>TOP_LINE</Name>
+      <ForeColor Alpha="255" Red="0" Green="0" Blue="0" />
+      <BackColor Alpha="0" Red="255" Green="255" Blue="255" />
+      <LinkedObjectName></LinkedObjectName>
+      <Rotation>Rotation0</Rotation>
+      <IsMirrored>False</IsMirrored>
+      <IsVariable>True</IsVariable>
+      <HorizontalAlignment>Center</HorizontalAlignment>
+      <VerticalAlignment>Middle</VerticalAlignment>
+      <TextFitMode>ShrinkToFit</TextFitMode>
+      <UseFullFontHeight>True</UseFullFontHeight>
+      <Verticalized>False</Verticalized>
+      <StyledText>
+        <Element>
+          <String>SO#</String>
+          <Attributes>
+            <Font Family="Segoe UI" Size="25" Bold="True" Italic="False" Underline="False" Strikeout="False" />
+            <ForeColor Alpha="255" Red="0" Green="0" Blue="0" />
+          </Attributes>
+        </Element>
+        <Element>
+          <String> - </String>
+          <Attributes>
+            <Font Family="Segoe UI" Size="28" Bold="False" Italic="False" Underline="False" Strikeout="False" />
+            <ForeColor Alpha="255" Red="0" Green="0" Blue="0" />
+          </Attributes>
+        </Element>
+        <Element>
+          <String>__SO_VALUE__</String>
+          <Attributes>
+            <Font Family="Segoe UI" Size="25" Bold="True" Italic="False" Underline="False" Strikeout="False" />
+            <ForeColor Alpha="255" Red="0" Green="0" Blue="0" />
+          </Attributes>
+        </Element>
+      </StyledText>
+    </TextObject>
+    <Bounds X="260" Y="220" Width="4520" Height="980" />
+  </ObjectInfo>
+  <ObjectInfo>
+    <TextObject>
+      <Name>BOTTOM_LINE</Name>
+      <ForeColor Alpha="255" Red="0" Green="0" Blue="0" />
+      <BackColor Alpha="0" Red="255" Green="255" Blue="255" />
+      <LinkedObjectName></LinkedObjectName>
+      <Rotation>Rotation0</Rotation>
+      <IsMirrored>False</IsMirrored>
+      <IsVariable>True</IsVariable>
+      <HorizontalAlignment>Center</HorizontalAlignment>
+      <VerticalAlignment>Middle</VerticalAlignment>
+      <TextFitMode>ShrinkToFit</TextFitMode>
+      <UseFullFontHeight>True</UseFullFontHeight>
+      <Verticalized>False</Verticalized>
+      <StyledText>
+        <Element>
+          <String>__BOTTOM_LINE__</String>
+          <Attributes>
+            <Font Family="Segoe UI" Size="25" Bold="False" Italic="False" Underline="False" Strikeout="False" />
+            <ForeColor Alpha="255" Red="0" Green="0" Blue="0" />
+          </Attributes>
+        </Element>
+      </StyledText>
+    </TextObject>
+    <Bounds X="260" Y="1180" Width="4520" Height="820" />
+  </ObjectInfo>
+</DieCutLabel>`;
+
+    const els = {
+      clock: document.getElementById('clock'),
+      serviceStatus: document.getElementById('serviceStatus'),
+      printerStatus: document.getElementById('printerStatus'),
+      modeBadge: document.getElementById('modeBadge'),
+      bigMessage: document.getElementById('bigMessage'),
+      previewSo: document.getElementById('previewSo'),
+      previewSoValue: document.getElementById('previewSoValue'),
+      previewBoxLine: document.getElementById('previewBoxLine'),
+      scanInput: document.getElementById('scanInput'),
+      manualSoInput: document.getElementById('manualSoInput'),
+      printerSelect: document.getElementById('printerSelect'),
+      lastStatusText: document.getElementById('lastStatusText'),
+      lastJobText: document.getElementById('lastJobText')
+    };
+
+    function escapeXml(value) {
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+
+    function formatSoLine(so) {
+      return `SO# - ${so || ''}`.trim();
+    }
+
+    function formatBoxLine(index, total) {
+      const safeIndex = Math.max(1, Number(index) || 1);
+      const safeTotal = Math.max(1, Number(total) || 1);
+      const unit = state.packageType === 'PALLET' ? 'PALLET' : 'BOX';
+      return `${unit} ${safeIndex} OF ${safeTotal}`;
+    }
+
+    function updateClock() {
+      els.clock.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+    }
+
+    function setMessage(text, tone = 'info') {
+      els.bigMessage.className = `big-message ${tone}`;
+      els.bigMessage.textContent = text;
+      els.lastStatusText.textContent = text;
+    }
+
+    function renderQueue() {
+      return;
+    }
+
+    function log(message) {
+      state.logs.push({ time: new Date(), message });
+      if (state.logs.length > 200) state.logs = state.logs.slice(-200);
+      els.lastStatusText.textContent = message;
+    }
+
+    function addHistory(entry) {
+      state.history.unshift(entry);
+      state.history = state.history.slice(0, 20);
+      const unit = entry.packageType === 'PALLET' ? 'pallet' : 'box';
+      els.lastJobText.textContent = `${entry.so} · ${entry.boxCount} ${unit}${entry.boxCount > 1 ? 'es' : ''} · ${entry.status}`;
+    }
+
+    function modeLabel() {
+      return 'Live DYMO';
+    }
+
+    function setMode() {
+      state.mode = 'live';
+      els.modeBadge.textContent = 'LIVE DYMO';
+      setMessage('Live DYMO ready. Waiting for scan…', 'info');
+      refreshServiceAndPrinters();
+      focusScanInput();
+    }
+
+    function setPackageType(type, silent = false) {
+      state.packageType = type === 'PALLET' ? 'PALLET' : 'BOX';
+      document.querySelectorAll('.type-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.type === state.packageType));
+      updatePreview(sanitizeSo(els.scanInput.value) || sanitizeSo(els.manualSoInput.value) || (state.lastJob ? state.lastJob.so : ''), 1, state.boxCount);
+      if (!silent) log(`Type set to ${state.packageType}.`);
+      focusScanInput();
+    }
+
+    function resetPackageType() {
+      setPackageType('BOX', true);
+    }
+
+    function setBoxCount(count) {
+      const safe = Math.max(1, Math.min(99, Number(count) || 1));
+      state.boxCount = safe;
+      document.querySelectorAll('.box-btn').forEach(btn => btn.classList.toggle('active', Number(btn.dataset.box) === safe));
+      if (safe > 5) document.querySelectorAll('.box-btn').forEach(btn => btn.classList.remove('active'));
+      log(`Box count set to ${safe}.`);
+      focusScanInput();
+    }
+
+    function resetBoxCount() {
+      setBoxCount(1);
+      document.getElementById('customBoxInput').value = '';
+    }
+
+    function focusScanInput() {
+      els.scanInput.focus({ preventScroll: true });
+      els.scanInput.select();
+    }
+
+    function queueFocusScanInput(delay = 0) {
+      window.setTimeout(() => {
+        window.requestAnimationFrame(() => {
+          focusScanInput();
+        });
+      }, delay);
+    }
+
+    function sanitizeSo(value) {
+      return String(value || '').trim().replace(/\s+/g, ' ');
+    }
+
+    function duplicateKey(so, boxCount) {
+      return `${so}||${state.packageType}||${boxCount}`;
+    }
+
+    function isDuplicate(so, boxCount) {
+      const ts = state.recentScans.get(duplicateKey(so, boxCount));
+      return !!ts && (Date.now() - ts) < state.duplicateWindowMs;
+    }
+
+    function rememberScan(so, boxCount) {
+      state.recentScans.set(duplicateKey(so, boxCount), Date.now());
+      for (const [key, ts] of state.recentScans.entries()) {
+        if (Date.now() - ts > state.duplicateWindowMs) state.recentScans.delete(key);
+      }
+    }
+
+    function updatePreview(so, currentIndex, total) {
+      const safeTotal = total || state.boxCount;
+      const safeIndex = currentIndex || 1;
+      els.previewSo.innerHTML = so ? `<strong>SO#</strong> - <span id="previewSoValue">${escapeHtml(so)}</span>` : '<strong>SO#</strong> - <span id="previewSoValue">—</span>';
+      els.previewBoxLine.textContent = formatBoxLine(safeIndex, safeTotal);
+    }
+
+    function createLabelXml(so, boxLine) {
+      return SAMPLE_DYMO_XML
+        .replace('__SO_VALUE__', escapeXml(so))
+        .replace('__BOTTOM_LINE__', escapeXml(boxLine));
+    }
+
+
+    async function loadDymoScript() {
+      if (window.dymo && window.dymo.label && window.dymo.label.framework) {
+        state.dymoLoaded = true;
+        return true;
+      }
+      const urls = ['https://cdn.jsdelivr.net/gh/dymosoftware/dymo-connect-framework/dymo.connect.framework.js', './dymo.connect.framework.js'];
+      for (const url of urls) {
+        try {
+          await new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = url;
+            s.async = true;
+            s.onload = resolve;
+            s.onerror = reject;
+            document.head.appendChild(s);
+          });
+          if (window.dymo && window.dymo.label && window.dymo.label.framework) {
+            state.dymoLoaded = true;
+            return true;
+          }
+        } catch (err) {}
+      }
+      return false;
+    }
+
+    async function refreshServiceAndPrinters() {
+      els.serviceStatus.textContent = 'Checking DYMO…';
+      els.printerStatus.textContent = 'Scanning printers…';
+
+      const loaded = await loadDymoScript();
+      if (!loaded) {
+        state.serviceReady = false;
+        els.serviceStatus.textContent = 'DYMO framework not loaded';
+        els.printerStatus.textContent = 'Unavailable';
+        populatePrinters([]);
+        log('Could not load DYMO framework. Put dymo.connect.framework.js beside index.html if CDN loading fails.');
+        return;
+      }
+
+      try {
+        if (typeof dymo.label.framework.init === 'function') dymo.label.framework.init();
+      } catch (err) {}
+
+      try {
+        const env = typeof dymo.label.framework.checkEnvironment === 'function'
+          ? await Promise.resolve(dymo.label.framework.checkEnvironment())
+          : null;
+        state.serviceReady = true;
+        els.serviceStatus.textContent = env ? 'DYMO service detected' : 'DYMO framework ready';
+        log('DYMO framework loaded successfully.');
+      } catch (err) {
+        state.serviceReady = false;
+        els.serviceStatus.textContent = 'DYMO service not ready';
+        populatePrinters([]);
+        log(`DYMO check failed: ${err.message || err}`);
+        return;
+      }
+
+      try {
+        const printers = await Promise.resolve(dymo.label.framework.getPrinters() || []);
+        populatePrinters(printers, printers);
+        log(`Printer refresh complete. ${printers.length} DYMO printer(s) found.`);
+      } catch (err) {
+        populatePrinters([]);
+        log(`Could not read DYMO printers: ${err.message || err}`);
+      }
+    }
+
+    function populatePrinters(filtered, allPrinters = []) {
+      const printers = filtered || [];
+      els.printerSelect.innerHTML = '';
+      if (!printers.length) {
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = 'No DYMO printer found';
+        els.printerSelect.appendChild(option);
+        if (allPrinters.length) {
+          allPrinters.forEach(p => {
+            const o = document.createElement('option');
+            o.value = p.name;
+            o.textContent = p.name;
+            els.printerSelect.appendChild(o);
+          });
+        }
+        state.selectedPrinter = els.printerSelect.value || '';
+      } else {
+        printers.forEach(p => {
+          const option = document.createElement('option');
+          option.value = p.name;
+          option.textContent = p.name;
+          els.printerSelect.appendChild(option);
+        });
+        state.selectedPrinter = state.selectedPrinter && [...els.printerSelect.options].some(o => o.value === state.selectedPrinter)
+          ? state.selectedPrinter
+          : els.printerSelect.options[0].value;
+        els.printerSelect.value = state.selectedPrinter;
+      }
+      updatePrinterStatus();
+    }
+
+    function updatePrinterStatus() {
+      els.printerStatus.textContent = state.selectedPrinter || 'No printer selected';
+    }
+
+    function printDymoLabel(so, boxIndex, boxCount) {
+      if (!(window.dymo && dymo.label && dymo.label.framework)) throw new Error('DYMO framework not available.');
+      const printerName = state.selectedPrinter || els.printerSelect.value;
+      if (!printerName) throw new Error('No DYMO printer selected.');
+      const boxLine = formatBoxLine(boxIndex, boxCount);
+      const labelXml = createLabelXml(so, boxLine);
+      dymo.label.framework.printLabel(printerName, '', labelXml, '');
+      return { printerName, boxLine };
+    }
+
+    async function runPrintJob(so, boxCount) {
+      if (!state.serviceReady) throw new Error('DYMO service is not ready.');
+      const printerName = state.selectedPrinter || els.printerSelect.value;
+      if (!printerName) throw new Error('No DYMO printer selected.');
+      for (let i = 1; i <= boxCount; i++) {
+        updatePreview(so, i, boxCount);
+        printDymoLabel(so, i, boxCount);
+        log(`Sent ${so} ${boxCount > 1 ? `(${i} of ${boxCount})` : '(single label)'} to ${printerName}.`);
+        await sleep(120);
+      }
+    }
+
+    async function processSo(rawSo, source = 'scan') {
+      const so = sanitizeSo(rawSo);
+      if (!so) {
+        setMessage('Empty SO ignored.', 'warn');
+        return;
+      }
+      const boxCount = state.boxCount;
+      updatePreview(so, 1, boxCount);
+
+      if (isDuplicate(so, boxCount)) {
+        setMessage(`Duplicate ignored: ${so}`, 'warn');
+        addHistory({ so, boxCount, packageType: state.packageType, status: 'IGNORED' });
+        log(`Ignored duplicate SO ${so} within 20 seconds.`);
+        focusScanInput();
+        return;
+      }
+
+      try {
+        setMessage(`Sending ${so} to DYMO…`, 'info');
+        await runPrintJob(so, boxCount);
+        rememberScan(so, boxCount);
+        state.lastJob = { so, boxCount, packageType: state.packageType, mode: state.mode };
+        addHistory({ so, boxCount, packageType: state.packageType, status: 'PRINTED' });
+        log(`Printed ${so} with ${boxCount} ${state.packageType === 'PALLET' ? 'pallet' : 'box'} label${boxCount > 1 ? 's' : ''} in ${modeLabel()}.`);
+        setMessage(`Sent to DYMO: ${formatSoLine(so)}`, 'ok');
+        resetBoxCount();
+        resetPackageType();
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        addHistory({ so, boxCount, packageType: state.packageType, status: 'ERROR' });
+        log(`Print failed for ${so}: ${msg}`);
+        setMessage(`Print failed: ${msg}`, 'bad');
+      } finally {
+        els.scanInput.value = '';
+        els.manualSoInput.value = '';
+        focusScanInput();
+      }
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('.type-btn').forEach(btn => btn.addEventListener('click', () => setPackageType(btn.dataset.type)));
+      document.querySelectorAll('.box-btn').forEach(btn => btn.addEventListener('click', () => setBoxCount(Number(btn.dataset.box))));
+      document.getElementById('customBoxInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          setBoxCount(Number(e.target.value || 1));
+        }
+      });
+      document.getElementById('focusBtn').addEventListener('click', focusScanInput);
+      document.getElementById('refreshPrintersBtn').addEventListener('click', refreshServiceAndPrinters);
+      document.getElementById('testPrinterBtn').addEventListener('click', async () => {
+        const old = state.boxCount;
+        state.boxCount = 1;
+        await processSo('TEST-DYMO', 'manual');
+        state.boxCount = old;
+      });
+      document.getElementById('manualPrintBtn').addEventListener('click', () => processSo(els.manualSoInput.value, 'manual'));
+      document.getElementById('reprintBtn').addEventListener('click', async () => {
+        if (!state.lastJob) {
+          setMessage('No previous job to reprint.', 'warn');
+          queueFocusScanInput(0);
+          return;
+        }
+        const oldCount = state.boxCount;
+        const oldType = state.packageType;
+        state.boxCount = state.lastJob.boxCount;
+        setPackageType(state.lastJob.packageType || 'BOX');
+        await processSo(state.lastJob.so, 'manual');
+        state.boxCount = oldCount;
+        setPackageType(oldType);
+        queueFocusScanInput(0);
+      });
+      document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+        state.history = [];
+        state.logs = [];
+        els.lastJobText.textContent = 'No jobs yet';
+        els.lastStatusText.textContent = 'Status cleared.';
+        updatePreview('', 1, state.boxCount);
+        renderQueue();
+        setMessage('Waiting for scan…', 'info');
+        queueFocusScanInput(0);
+      });
+      els.printerSelect.addEventListener('change', () => {
+        state.selectedPrinter = els.printerSelect.value;
+        updatePrinterStatus();
+        log(`Selected printer: ${state.selectedPrinter || 'none'}.`);
+        focusScanInput();
+      });
+      els.manualSoInput.addEventListener('keydown', async (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          await processSo(els.manualSoInput.value, 'manual');
+        }
+      });
+      document.getElementById('stage').addEventListener('click', (e) => {
+        if (!e.target.closest('button, input, select, textarea')) focusScanInput();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          focusScanInput();
+          setMessage('Refocused scan input.', 'info');
+        }
+      });
+      els.scanInput.addEventListener('keydown', async (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const value = els.scanInput.value;
+          els.scanInput.value = '';
+          await processSo(value, 'scan');
+        }
+      });
+      els.scanInput.addEventListener('input', () => {
+        clearTimeout(state.scanTimer);
+        const current = sanitizeSo(els.scanInput.value);
+        if (current) updatePreview(current, 1, state.boxCount);
+        state.scanTimer = setTimeout(async () => {
+          const value = els.scanInput.value;
+          if (sanitizeSo(value)) {
+            els.scanInput.value = '';
+            await processSo(value, 'scan');
+          }
+        }, 250);
+      });
+    }
+
+    function init() {
+      updateClock();
+      setInterval(updateClock, 1000);
+      bindEvents();
+      setMode();
+      setBoxCount(1);
+      renderQueue();
+      focusScanInput();
+      log('Kiosk started. Scanner input is ready.');
+    }
+
+    init();
+  </script>
+</body>
+</html>
